@@ -48,3 +48,5 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`H10 QA app listening on http://${HOST}:${PORT}`);
 });
+
+// h224 probe touch: keeps a JS file in the PR diff so ESLint runs.
